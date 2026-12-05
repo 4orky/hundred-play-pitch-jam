@@ -24,7 +24,8 @@ exactly as the brief orders the criteria. The highest total wins; ties
 go to the more replayable pitch, then to the earlier one, so the choice
 is deterministic. Every candidate is validated before scoring: exactly
 four lines, labelled Name / Hook / Core loop / Why replay, at most 120
-words and at most 800 characters.
+words and at most 800 characters; four integer marks from 0 to 5; and no
+two candidates sharing identical text.
 
 The score table this run produced:
 

@@ -31,6 +31,13 @@ any scoring happens.
 Nothing here touches the network or reads anything outside this file. The
 program prints the score table, writes the winner, and prints the SHA-256
 of the file it wrote so the output can be checked byte for byte.
+
+Third pass (the finisher revision): marks are now validated to be four
+integers from 0 to 5 before any scoring happens, so a mistyped mark
+cannot silently inflate a pitch, duplicate candidate text is rejected
+before scoring, and the printed table shows each pitch's four marks
+beside its total, so every total can be checked by hand from the table
+alone.
 """
 
 import os
@@ -96,12 +103,44 @@ def check_pitch(text):
     return None
 
 
+def check_marks(pitch):
+    """Return a problem string unless the pitch carries exactly four
+    integer marks, each from 0 to 5, in the brief's order."""
+    marks = pitch["marks"]
+    if len(marks) != 4:
+        return "has %d marks, not exactly 4" % len(marks)
+    for mark in marks:
+        if not isinstance(mark, int) or mark < 0 or mark > 5:
+            return "mark %r is not an integer from 0 to 5" % (mark,)
+    return None
+
+
+def check_duplicates(pitches):
+    """Return a problem string if two candidates carry identical text:
+    a copied pitch would otherwise occupy two rows of the table."""
+    seen = set()
+    for pitch in pitches:
+        if pitch["text"] in seen:
+            return "duplicate candidate text: %s" % (
+                pitch["text"].split("\n")[0],)
+        seen.add(pitch["text"])
+    return None
+
+
 def run():
     """Grade the pitches, print the table, and write the winner out."""
+    problem = check_duplicates(PITCHES)
+    if problem:
+        print("bad candidates: %s" % problem, file=sys.stderr)
+        sys.exit(1)
     for pitch in PITCHES:
         problem = check_pitch(pitch["text"])
         if problem:
             print("bad candidate: %s" % problem, file=sys.stderr)
+            sys.exit(1)
+        problem = check_marks(pitch)
+        if problem:
+            print("bad marks: %s" % problem, file=sys.stderr)
             sys.exit(1)
     winner, table = rank_all(PITCHES)
     if winner["text"] != WINNER_TEXT:
@@ -109,7 +148,9 @@ def run():
         sys.exit(1)
     for total, _replay, _neg, pitch in table:
         first = pitch["text"].split("\n")[0]
-        print("%3d points  %s" % (total, first))
+        print("%3d points  [%d %d %d %d]  %s" % (
+            total, pitch["marks"][0], pitch["marks"][1],
+            pitch["marks"][2], pitch["marks"][3], first))
     print("winner: %s" % winner["text"].split("\n")[0])
 
     problem = check_pitch(winner["text"])
